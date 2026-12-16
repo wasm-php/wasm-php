@@ -2,6 +2,7 @@
 /examples export-ignore
 /benchmarks export-ignore
 /logs export-ignore
+/res export-ignore
 
 /bin/test export-ignore
 /bin/benchmark export-ignore
