@@ -1,6 +1,10 @@
 #!/usr/bin/env php
 <?php
 declare(strict_types=1);
+if(!is_file(dirname(__DIR__).'/vendor/autoload.php')){
+	fwrite(STDERR,"Run composer install before testing\n");
+	exit(1);
+}
 foreach(['src','bin','examples','tests','benchmarks']as$dir){
 	foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__).'/'.$dir,FilesystemIterator::SKIP_DOTS))as$file){
 		if(!$file->isFile()||($file->getExtension()!=='php'&&$dir!=='bin')){

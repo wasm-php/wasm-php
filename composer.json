@@ -6,6 +6,10 @@
     "php": ">=8.4",
     "php-64bit": "*"
   },
+  "require-dev": {
+    "wasm-php/quickjs": "^0.1",
+    "wasm-php/sqlite": "^0.1"
+  },
   "bin": [
     "bin/wasm2php"
   ],
@@ -29,5 +33,10 @@
     "interpreter",
     "aot",
     "compiler"
-  ]
+  ],
+  "extra": {
+    "branch-alias": {
+      "dev-main": "0.2.x-dev"
+    }
+  }
 }

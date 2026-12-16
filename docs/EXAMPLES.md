@@ -2,6 +2,14 @@
 
 Run these from the repository root using 64-bit PHP 8.4+. Use trusted WASM and private build directories. Compiled commands refuse to overwrite existing output; use a fresh directory when recompiling.
 
+For repository development, install the Composer dependencies first:
+
+```sh
+composer install
+```
+
+The repository also includes runnable use cases in `examples/quickjs.php` and `examples/sqlite.php`.
+
 ## 1. Host import
 
 Create `logic.wat`:
@@ -40,20 +48,17 @@ echo $module->invoke('price', [21]), PHP_EOL; // 42
 
 ## 2. QuickJS
 
-Adapter for the bundled `examples/QuickJS/quickjs.wasm` Emscripten build. Its classes live in the `QuickJS` namespace and are not part of the core `Wasm` API.
+Install the separate [`wasm-php/quickjs`](https://github.com/wasm-php/quickjs) package:
 
 ```sh
-mkdir -m 700 build-quickjs
-php bin/wasm2php examples/QuickJS/quickjs.wasm -o build-quickjs/module.php
+composer require wasm-php/quickjs
 ```
 
 ```php
 <?php
-$factory = require __DIR__.'/build-quickjs/module.php';
-require __DIR__.'/examples/QuickJS/autoload.php';
+require __DIR__.'/vendor/autoload.php';
 
-$module = \QuickJS\QuickJSEmscripten::instantiate($factory);
-$js = new \QuickJS\QuickJS($module);
+$js = \QuickJS\QuickJS::create();
 
 try {
     $js->set_memory_limit(8 * 1024 * 1024);
@@ -67,44 +72,46 @@ try {
 }
 ```
 
-Load trusted generated PHP before requiring `examples/QuickJS/autoload.php`. Values are JSON-compatible. Expose only trusted, bounded PHP callbacks.
+For AOT compilation, pass a runtime with a private cache directory:
 
-`set_module_loader($loader, $normalizer)` sets a custom module loader and optional name normalizer. The normalizer receives `(string $importer, string $specifier)` and returns a canonical module name (maximum 255 bytes). Registered modules and loaders must not reentrantly evaluate JavaScript.
+```php
+$js = \QuickJS\QuickJS::create(
+    engine: new \Wasm\Runtime(cache_dir: __DIR__.'/private-cache'),
+);
+```
+
+QuickJS values are JSON-compatible. Expose only trusted, bounded PHP callbacks. See the package README for module loading, promises, limits, and precompiled factories.
 
 ## 3. SQLite
 
-In-memory adapter for the bundled `examples/SQLite/sqlite3.wasm` build. Its classes live in the `SQLite` namespace and are not part of the core `Wasm` API.
+Install the separate [`wasm-php/sqlite`](https://github.com/wasm-php/sqlite) package:
 
 ```sh
-mkdir -m 700 build-sqlite
-php bin/wasm2php examples/SQLite/sqlite3.wasm -o build-sqlite/module.php
+composer require wasm-php/sqlite
 ```
 
 ```php
 <?php
-$factory = require __DIR__.'/build-sqlite/module.php';
-require __DIR__.'/examples/SQLite/autoload.php';
+require __DIR__.'/vendor/autoload.php';
 
-$module = \SQLite\SqliteEmscripten::instantiate($factory);
-$db = new \SQLite\Sqlite($module);
+$engine = \SQLite\Sqlite::create();
+$db = $engine->open();
 
 try {
-    $db->query('CREATE TABLE orders(id INTEGER PRIMARY KEY, total INTEGER)');
-    $db->transaction(function () use ($db) {
-        $db->query_params('INSERT INTO orders VALUES (?, ?)', [1, 60]);
-        $db->query_params('INSERT INTO orders VALUES (?, ?)', [2, 40]);
+    $db->exec('CREATE TABLE orders(id INTEGER PRIMARY KEY, total INTEGER)');
+    $db->transaction(function ($db) {
+        $db->exec('INSERT INTO orders VALUES (?, ?)', [1, 60]);
+        $db->exec('INSERT INTO orders VALUES (?, ?)', [2, 40]);
     });
 
-    $rows = $db->query_params('SELECT total FROM orders WHERE id = ?', [1]);
-    echo $rows[0][0], PHP_EOL; // 60
-
-    $db->save_snapshot(__DIR__.'/orders.snapshot');
+    $rows = $db->query('SELECT total FROM orders WHERE id = ?', [1]);
+    echo $rows[0]['total'], PHP_EOL; // 60
 } finally {
     $db->close();
 }
 ```
 
-Load trusted generated PHP before requiring `examples/SQLite/autoload.php`. Use bound parameters for data and explicit row limits. Snapshots contain application data; restrict file permissions.
+Use bound parameters for data and explicit row limits. `open($path)` loads a snapshot file when it exists, and `save()` writes the in-memory database snapshot back to disk. Snapshots contain application data; restrict file permissions. See the package README for runtime selection, transactions, blobs, and multiple connections.
 
 ## 4. WASI
 

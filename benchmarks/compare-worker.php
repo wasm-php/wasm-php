@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $root=$argv[1];
 $mode=$argv[2];
-require$root.'/autoload.php';
+require$root.'/vendor/autoload.php';
 if($mode==='emitter'){
 	$e=new Wasm\Compiler\Emitter();
 	$m=new ReflectionMethod($e,'compile_stack_run');
@@ -19,7 +19,9 @@ if($mode==='emitter'){
 	exit;
 }
 $app=$mode;
-$path=$root.'/examples/'.$app.'/'.($app==='QuickJS'?'quickjs.wasm':'sqlite3.wasm');
+$path=$app==='QuickJS'
+	?$root.'/vendor/wasm-php/quickjs/quickjs.wasm'
+	:$root.'/vendor/wasm-php/sqlite/sqlite3.wasm';
 $d=sys_get_temp_dir().'/wbench-'.bin2hex(random_bytes(8));
 mkdir($d,0700);
 try{
@@ -28,22 +30,14 @@ try{
 	(new Wasm\Compiler())->transpile_bytes($bytes,$d.'/module.php');
 	$compile=(hrtime(true)-$t)/1e6;
 	$peak=memory_get_peak_usage();
-	foreach(glob($root.'/examples/'.$app.'/src/*.php')as$p){
-		require_once$p;
-	}
-	$prefix=$app==='QuickJS'?'QuickJS':'Sqlite';
-	$ns=$app.'\\';
-	if(!class_exists($ns.$prefix,false)){
-		$ns='Wasm\\';
-	}
-	$adapter=$ns.$prefix.'Emscripten';
-	$wrapper=$ns.$prefix;
 	$factory=require$d.'/module.php';
-	$m=$adapter::instantiate($factory);
-	$o=new$wrapper($m);
-	if($app==='SQLite'){
-		$o->query('CREATE TABLE t(v INTEGER)');
-		$o->query('INSERT INTO t VALUES (10),(20),(30)');
+	if($app==='QuickJS'){
+		$o=QuickJS\QuickJS::create(factory:$factory);
+	}else{
+		$engine=SQLite\Sqlite::create(factory:$factory);
+		$o=$engine->open();
+		$o->exec('CREATE TABLE t(v INTEGER)');
+		$o->exec('INSERT INTO t VALUES (10),(20),(30)');
 	}
 	$t=hrtime(true);
 	for($i=0;$i<100;$i++){
@@ -52,7 +46,7 @@ try{
 				throw new RuntimeException('Wrong result');
 			}
 		}else{
-			if($o->query('SELECT sum(v) FROM t')!==[[60]]){
+			if($o->query('SELECT sum(v) AS total FROM t')!==[['total'=>60]]){
 				throw new RuntimeException('Wrong result');
 			}
 		}

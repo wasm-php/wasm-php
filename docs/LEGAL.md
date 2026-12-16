@@ -16,19 +16,13 @@ When distributing binaries or generated PHP containing GPL-covered runtime code,
 
 | Component | Upstream licensing | Role |
 |---|---|---|
-| QuickJS | MIT (upstream) | Bundled `examples/QuickJS/quickjs.wasm` |
-| SQLite | Public domain dedication (upstream SQLite core) | Bundled `examples/SQLite/sqlite3.wasm` |
-| Emscripten | MIT and University of Illinois/NCSA licensing in upstream project; individual components may differ | Possible compiled support code in application binaries |
 | WebAssembly specification | Consult upstream revision's license | External conformance corpus |
 | WABT | Apache-2.0 (upstream) | External development converter |
 | wasm-tools | Apache-2.0 OR MIT (upstream project) | External development converter |
 | PHP | PHP License (consult installed version) | External runtime dependency |
 
-Upstream references: [QuickJS](https://bellard.org/quickjs/), [SQLite copyright](https://sqlite.org/copyright.html), [Emscripten](https://github.com/emscripten-core/emscripten), [WebAssembly/spec](https://github.com/WebAssembly/spec), [WABT](https://github.com/WebAssembly/wabt), [wasm-tools](https://github.com/bytecodealliance/wasm-tools), [PHP](https://www.php.net/license/).
+Upstream references: [WebAssembly/spec](https://github.com/WebAssembly/spec), [WABT](https://github.com/WebAssembly/wabt), [wasm-tools](https://github.com/bytecodealliance/wasm-tools), [PHP](https://www.php.net/license/).
 
-These are upstream license identifications. Verify provenance and include verbatim notices when redistributing the bundled binaries.
+QuickJS and SQLite adapters are separate packages with their own license and third-party notices.
 
-### Bundled binary fingerprints (SHA-256)
-
-- QuickJS: `105c3bed22d457e43e3d1c3c1c6959fda62a8fe06f0fc8a985303c3a2be72232`
-- SQLite: `2ee8f3dab694532afc8840e07703127287662d08b74e6ff50491ce63f00d5752`
+These are upstream license identifications. Verify provenance and include verbatim notices when redistributing covered binaries.

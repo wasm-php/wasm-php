@@ -133,17 +133,19 @@ $runtime = new \Wasm\Runtime(
 
 Limits are per instance and are not an OS sandbox. See [configuration](docs/API.md#configuration) and [installation and deployment](docs/DEPLOYMENT.md).
 
-### Bundled examples
+### Ecosystem packages
 
-QuickJS and SQLite adapters are included as examples:
+QuickJS and SQLite adapters are maintained as separate Composer packages:
+
+- `wasm-php/quickjs`: JavaScript runtime
+- `wasm-php/sqlite`: in-memory SQLite adapter
 
 ```sh
-mkdir -m 700 build-quickjs build-sqlite
-php bin/wasm2php examples/QuickJS/quickjs.wasm -o build-quickjs/module.php
-php bin/wasm2php examples/SQLite/sqlite3.wasm -o build-sqlite/module.php
+composer require wasm-php/quickjs
+composer require wasm-php/sqlite
 ```
 
-See [Examples](docs/EXAMPLES.md) for complete PHP snippets.
+Runnable use cases are available in `examples/quickjs.php` and `examples/sqlite.php` after `composer install`. See [Examples](docs/EXAMPLES.md) for complete PHP snippets.
 
 ## Documentation
 

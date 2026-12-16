@@ -1,10 +1,10 @@
 <?php
 $root=$argv[1]??dirname(__DIR__);
-require$root.'/autoload.php';
+require$root.'/vendor/autoload.php';
 $dir=sys_get_temp_dir().'/wasm-lookup-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
 try{
-	$path=$root.'/examples/QuickJS/quickjs.wasm';
+	$path=$root.'/vendor/wasm-php/quickjs/quickjs.wasm';
 	$bytes=file_get_contents($path);
 	$r=new Wasm\Runtime($dir);
 	try{

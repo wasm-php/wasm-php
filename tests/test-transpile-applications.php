@@ -10,13 +10,19 @@ function run(array$args):void{
 	}
 }
 try{
-	foreach(['QuickJS'=>'quickjs.wasm','SQLite'=>'sqlite3.wasm']as$app=>$file){
+	$apps=[
+		'QuickJS'=>$root.'/vendor/wasm-php/quickjs/quickjs.wasm',
+		'SQLite'=>$root.'/vendor/wasm-php/sqlite/sqlite3.wasm',
+	];
+	foreach($apps as$app=>$source){
 		if(isset($argv[1])&&$argv[1]!==$app){
 			continue;
 		}
 		$input=$dir.'/input.wasm';
 		$output=$dir.'/output.php';
-		copy($root.'/examples/'.$app.'/'.$file,$input);
+		if(!copy($source,$input)){
+			throw new RuntimeException('Missing application binary: '.$source);
+		}
 		run(array_merge([PHP_BINARY,'-n','-d','memory_limit=1G',$root.'/bin/wasm2php',$input,'-o',$output],[]));
 		unlink($input);
 		run([PHP_BINARY,'-n','-d','memory_limit=2G',__DIR__.'/transpile-app-worker.php',$app,$root,$output]);

@@ -98,7 +98,7 @@ Never delete a cache path derived from user input. Keep original WASM files sepa
 | PHP | 64-bit PHP 8.4+ |
 | WebAssembly | Core binary execution including numeric operations, SIMD, references, GC, exceptions, tables, memory, indirect calls, and tail calls. Test your specific module before deploying. |
 | WASI | Implemented WASI Preview 1 adapter; not full OS emulation or Preview 2. |
-| Bundled examples | QuickJS and SQLite adapters target their bundled WASM binaries. |
+| Adapters | QuickJS and SQLite are separate Composer packages targeting their bundled WASM binaries. |
 | Platforms | PHP on filesystems supporting hard links, atomic rename, and file locking. Other platforms and PHP-FPM require verification in your environment. |
 | Generated PHP | Must match the shared runtime ABI. Recompile after upgrading. |
 

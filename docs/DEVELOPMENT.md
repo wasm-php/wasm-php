@@ -13,13 +13,21 @@ Use 64-bit PHP 8.4+. Run commands from the repository root.
 
 ## Testing
 
+Install development dependencies before testing:
+
+```sh
+composer install
+```
+
+The QuickJS and SQLite adapters are installed from Packagist as dev dependencies for integration tests and benchmarks.
+
 Run the local suite before and after changes:
 
 ```sh
 php bin/test
 ```
 
-This runs PHP syntax checks, compiler and runtime regression tests, interpreter tests, and bundled example integration tests. It requires no external WebAssembly tools.
+This runs PHP syntax checks, compiler and runtime regression tests, interpreter tests, and QuickJS and SQLite package integration tests. It requires no external WebAssembly tools.
 
 Composer package checks:
 
@@ -99,5 +107,5 @@ Interpret results relative to a fixed PHP configuration (version, `memory_limit`
 - Built-in in-memory interpreter as the default `Runtime` mode.
 - PHP API for modules, host imports, memories, tables, globals, and execution budgets.
 - WASI Preview 1 support.
-- Bundled QuickJS and SQLite examples.
+- QuickJS and SQLite adapters distributed as separate Composer packages.
 - Concise installation, API, usage, and configuration documentation.
