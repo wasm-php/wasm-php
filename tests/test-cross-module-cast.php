@@ -1,0 +1,62 @@
+<?php
+require __DIR__.'/../autoload.php';
+$d=sys_get_temp_dir().'/foreign-cast-'.bin2hex(random_bytes(6));
+mkdir($d);
+$sec=fn($id,$s)=>chr($id).chr(strlen($s)).$s;
+$build=function($name,$types,$rest)use($d,$sec){
+	file_put_contents("$d/$name.wasm","\0asm\1\0\0\0".$sec(1,$types).$rest);
+	(new \Wasm\Compiler())->transpile("$d/$name.wasm","$d/$name.php");
+	return require"$d/$name.php";
+};
+$count=0;
+try{
+	foreach([false,true]as$array){
+		$t=$array?"\x5e\x7f\1":"\x5f\1\x7f\1";
+		$types="\x50\0".$t."\x4f\1\0".$t;
+		foreach([0,1]as$source){
+			$body="\0\x41\x2a".($array?"\x41\1\xfb\x06":"\xfb\0").chr($source)."\x0b";
+			$p=$build('p'.(int)$array.$source,"\3".$types."\x60\0\1\x64".chr($source),$sec(3,"\1\2").$sec(7,"\1\1n\0\0").$sec(10,"\1".chr(strlen($body)).$body));
+			$v=$p()->invoke('n');
+			foreach([1,2]as$target){
+				foreach([20,21,22,23,24,25]as$op){
+					$nullable=in_array($op,[21,23]);
+					foreach([false,true]as$null){
+						foreach($op>=24?[false,true]:[false]as$branchNullable){
+							$match=$null?$nullable:$source>=$target-1;
+							if($op>=24){
+								$match=$null?$branchNullable:$source>=$target-1;
+								$expected=(int)($op===24?$match:!$match);
+								$raw="\x02\x6e\x20\0\xfb".chr($op).chr($branchNullable?3:1)."\0\x6e".chr($target)."\x1a\x41\0\x0f\x0b\x1a\x41\1";
+							}else{
+								$raw="\x20\0\xfb".chr($op).chr($target);
+								$expected=$op<=21?(int)$match:($match?1:null);
+								if($op>=22){
+									$raw.="\x1a\x41\1";
+								}
+							}
+							$b="\0".$raw."\x0b";
+							$ct="\4\x60\0\0\x50\0".$t."\x4f\1\1".$t."\x60\1\x6e\1\x7f";
+							$c=$build('c'.$count,$ct,$sec(3,"\1\3").$sec(7,"\1\1f\0\0").$sec(10,"\1".chr(strlen($b)).$b));
+							try{
+								$r=$c()->invoke('f',[$null?null:$v]);
+								if($expected===null||$r!==$expected){
+									throw new RuntimeException("Case $count expected ".var_export($expected,true)." got ".var_export($r,true));
+								}
+							}catch(\Wasm\TrapException$e){
+								if($expected!==null){
+									throw$e;
+								}
+							}
+							$count++;
+						}
+					}
+				}
+			}
+		}
+	}
+	echo"Cross-module casts: $count cases passed\n";
+}finally{
+	foreach(glob("$d/*")as$p){
+		unlink($p);
+	}rmdir($d);
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+try{
+	$args=array_slice($argv,1);
+	if($args===['--version']){
+		echo"wasm2php 0.2.5\n";
+		exit(0);
+	}
+	$usage='Usage: wasm2php FILE -o OUTPUT.php [--max-input-bytes=N] [--max-decoded-instructions=N] [--max-structural-work=N] [--max-block-depth=N] [--max-function-locals=N] [--max-module-locals=N] [--max-output-bytes=N]';
+	if(!$args||$args===['--help']){
+		echo$usage.PHP_EOL;
+		exit(0);
+	}
+	if(count($args)<3||$args[1]!=='-o'){
+		throw new InvalidArgumentException($usage);
+	}
+	$limits=[];
+	$allowed=['max_input_bytes','max_decoded_instructions','max_structural_work','max_block_depth','max_function_locals','max_module_locals','max_output_bytes'];
+	foreach(array_slice($args,3)as$arg){
+		if(!preg_match('/^--([a-z-]+)=(0|[1-9][0-9]*)$/D',$arg,$match)){
+			throw new InvalidArgumentException($usage);
+		}
+		$key=str_replace('-','_',$match[1]);
+		$value=filter_var($match[2],FILTER_VALIDATE_INT);
+		if(!in_array($key,$allowed,true)||isset($limits[$key])||$value===false){
+			throw new InvalidArgumentException($usage);
+		}
+		$limits[$key]=$value;
+	}
+	require __DIR__.'/../autoload.php';
+	(new \Wasm\Compiler(new \Wasm\CompilerConfig(...$limits)))->transpile($args[0],$args[2]);
+	echo"Transpiled to ".$args[2].PHP_EOL;
+}catch(Throwable$e){
+	fwrite(STDERR,$e->getMessage().PHP_EOL);
+	exit(1);
+}

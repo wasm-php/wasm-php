@@ -1,0 +1,143 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+function usage():never{
+	fwrite(STDERR,"Usage: php bin/spec-batch CORPUS OUTPUT_DIR [BATCH_SIZE=10] [OFFSET=0] [MAX_BATCHES=all] [--backend=aot|interpreter|both]\n");
+	exit(2);
+}
+$backend='aot';
+$seenBackend=false;
+foreach($argv as$i=>$arg){
+	if(!str_starts_with($arg,'--backend=')){
+		continue;
+	}
+	if($seenBackend){
+		usage();
+	}
+	$seenBackend=true;
+	$backend=substr($arg,10);
+	if(!in_array($backend,['aot','interpreter','both'],true)){
+		usage();
+	}
+	unset($argv[$i]);
+}
+$argv=array_values($argv);
+$argc=count($argv);
+if($argc<3||$argc>6||in_array($argv[1]??'',['-h','--help'],true)){
+	usage();
+}
+$corpus=realpath($argv[1]);
+if($corpus===false||!is_dir($corpus)){
+	usage();
+}
+$out=$argv[2];
+if(!is_dir($out)&&!mkdir($out,0775,true)&&!is_dir($out)){
+	fwrite(STDERR,"Cannot create output directory: {$out}\n");
+	exit(2);
+}
+$batchSize=isset($argv[3])?filter_var($argv[3],FILTER_VALIDATE_INT):10;
+$offset=isset($argv[4])?filter_var($argv[4],FILTER_VALIDATE_INT):0;
+$maxBatches=isset($argv[5])?filter_var($argv[5],FILTER_VALIDATE_INT):null;
+if($batchSize===false||$batchSize<1||$batchSize>100||$offset===false||$offset<0||($maxBatches!==null&&($maxBatches===false||$maxBatches<1))){
+	usage();
+}
+$files=[];
+foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($corpus,FilesystemIterator::SKIP_DOTS))as$file){
+	if($file->isFile()&&$file->getExtension()==='wast'){
+		$files[]=$file->getPathname();
+	}
+}
+sort($files,SORT_STRING);
+$totalFiles=count($files);
+if($totalFiles===0||$offset>=$totalFiles){
+	fwrite(STDERR,"No WAST files at requested offset\n");
+	exit(2);
+}
+$manifestPath=rtrim($out,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'manifest.json';
+$manifest=[
+	'corpus'=>$corpus,
+	'backend'=>$backend,
+	'corpus_wast_count'=>$totalFiles,
+	'batch_size'=>$batchSize,
+	'started_at'=>gmdate(DATE_ATOM),
+	'batches'=>[],
+];
+if(is_file($manifestPath)){
+	$existing=json_decode((string)file_get_contents($manifestPath),true);
+	if(!is_array($existing)||($existing['backend']??'aot')!==$backend){
+		fwrite(STDERR,"Manifest backend mismatch or invalid manifest; use a separate output directory\n");
+		exit(2);
+	}
+	if(is_array($existing)&&($existing['corpus']??null)===$corpus&&($existing['corpus_wast_count']??null)===$totalFiles){
+		$manifest=$existing;
+	}
+	$manifest['backend']=$backend;
+}
+$batchCount=0;
+$overallExit=0;
+$specScript=dirname(__DIR__).'/bin/spec';
+for($start=$offset;$start<$totalFiles;$start+=$batchSize){
+	if($maxBatches!==null&&$batchCount>=$maxBatches){
+		break;
+	}
+	$count=min($batchSize,$totalFiles-$start);
+	$label=sprintf('batch-%04d-%04d',$start,$start+$count-1);
+	$logPath=rtrim($out,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$label.'.log';
+	$cmd=[PHP_BINARY,$specScript,$corpus,(string)$start,(string)$count,'--backend='.$backend];
+	$descriptors=[0=>['pipe','r'],1=>['file',$logPath,'w'],2=>['file',$logPath,'a']];
+	$process=proc_open($cmd,$descriptors,$pipes,dirname(__DIR__));
+	if(!is_resource($process)){
+		fwrite(STDERR,"Unable to start {$label}\n");
+		$overallExit=2;
+		break;
+	}
+	fclose($pipes[0]);
+	$exit=proc_close($process);
+	$contents=(string)file_get_contents($logPath);
+	$summary=null;
+	foreach(array_reverse(preg_split('/\R/',trim($contents))?:[])as$line){
+		if(str_starts_with($line,'Total ')){
+			$json=substr($line,6,strpos($line,'; unsuccessful suites:')-6);
+			$decoded=json_decode($json,true);
+			if(is_array($decoded)){
+				$summary=$decoded;
+			}
+			break;
+		}
+	}
+	$conversionBlocked=preg_match('/Conversion failures: ([1-9][0-9]*)/',$contents)===1;
+	$assertionFailures=is_array($summary)&&($summary['fail']??0)>0;
+	$entry=[
+		'offset'=>$start,
+		'count'=>$count,
+		'exit_code'=>$exit,
+		'status'=>$exit===0?'passed':($conversionBlocked?'conversion_blocked':($assertionFailures?'assertion_failed':'runner_failed')),
+		'conversion_blocked'=>$conversionBlocked,
+		'assertion_failed'=>$assertionFailures,
+		'summary'=>$summary,
+		'log'=>basename($logPath),
+		'finished_at'=>gmdate(DATE_ATOM),
+	];
+	$manifest['batches'][(string)$start]=$entry;
+	$manifest['updated_at']=gmdate(DATE_ATOM);
+	file_put_contents($manifestPath,json_encode($manifest,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n",LOCK_EX);
+	printf("%s: %s (exit %d)\n",$label,$entry['status'],$exit);
+	$batchCount++;
+	if($exit!==0){
+		$overallExit=1;
+	}
+}
+$attempted=array_fill(0,$totalFiles,false);
+foreach($manifest['batches']as$entry){
+	$from=max(0,(int)($entry['offset']??0));
+	$to=min($totalFiles,$from+(int)($entry['count']??0));
+	for($i=$from;$i<$to;$i++){
+		$attempted[$i]=true;
+	}
+}
+$manifest['attempted_suite_count']=count(array_filter($attempted));
+$manifest['complete_corpus_coverage']=!in_array(false,$attempted,true);
+$manifest['all_batches_passed']=$manifest['complete_corpus_coverage']&&count(array_filter($manifest['batches'],static fn($e)=>($e['status']??'')!=='passed'))===0;
+file_put_contents($manifestPath,json_encode($manifest,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n",LOCK_EX);
+printf("Processed %d batch(es); corpus has %d WAST files; manifest: %s\n",$batchCount,$totalFiles,$manifestPath);
+exit($overallExit);

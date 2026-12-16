@@ -1,0 +1,10 @@
+(module
+ (type $t (func (result i32)))
+ (func $f (type $t) i32.const 42)
+ (elem declare func $f)
+ (func (export "default") (result i32) (local $r (ref null $t)) local.get $r ref.is_null)
+ (func (export "call") (result i32) (local $r (ref null $t)) ref.func $f local.set $r local.get $r call_ref $t)
+ (func (export "nullcall") (result i32) ref.null $t call_ref $t))
+(assert_return (invoke "default") (i32.const 1))
+(assert_return (invoke "call") (i32.const 42))
+(assert_trap (invoke "nullcall") "null function reference")

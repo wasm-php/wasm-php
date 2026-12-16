@@ -1,0 +1,12 @@
+(module
+  (type $t (func))
+  (func $f (type $t))
+  (table $dst 2 funcref)
+  (table $src 2 (ref null $t))
+  (elem $e func $f)
+  (func (export "run")
+    (table.init $dst $e (i32.const 0) (i32.const 0) (i32.const 1))
+    (table.copy $dst $src (i32.const 1) (i32.const 0) (i32.const 1))))
+(assert_return (invoke "run"))
+(assert_invalid (module (table $a 1 externref) (table $b 1 funcref)
+ (func (table.copy $a $b (i32.const 0) (i32.const 0) (i32.const 1)))) "type mismatch")

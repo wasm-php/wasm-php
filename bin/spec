@@ -1,0 +1,122 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/tests/spec/wabt-normalize.php';
+$backend='aot';
+$args=[$argv[0]];
+foreach(array_slice($argv,1)as$arg){
+	if(str_starts_with($arg,'--backend=')){
+		$backend=substr($arg,10);
+	}else{
+		$args[]=$arg;
+	}
+}
+$argv=$args;
+$argc=count($argv);
+if(!in_array($backend,['aot','interpreter','both'],true)){
+	fwrite(STDERR,"Invalid backend\n");
+	exit(2);
+}
+if(($argc!==2&&$argc!==4)||!is_dir($argv[1])){
+	fwrite(STDERR,"Usage: php bin/spec /path/to/spec/test/core (or directory of converted JSON files) [offset limit] [--backend=aot|interpreter|both]\n");
+	exit(2);
+}
+$root=realpath($argv[1]);
+$files=[];
+foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS))as$f){
+	if($f->isFile()&&in_array($f->getExtension(),['wast','json'],true)){
+		$files[]=$f->getPathname();
+	}
+}sort($files);
+if(!$files){
+	fwrite(STDERR,"No tests found\n");
+	exit(2);
+}
+$hasWast=(bool)array_filter($files,fn($p)=>str_ends_with($p,'.wast'));
+if($hasWast){
+	$files=array_values(array_filter($files,fn($p)=>str_ends_with($p,'.wast')));
+}
+if($argc===4){
+	if(!preg_match("/\\A[0-9]+\\z/",$argv[2])||!preg_match("/\\A[0-9]+\\z/",$argv[3])||(int)$argv[3]<1||(int)$argv[2]>=count($files)){
+		fwrite(STDERR,"Invalid batch range\n");
+		exit(2);
+	}
+	$files=array_slice($files,(int)$argv[2],(int)$argv[3]);
+}
+$alternative=getenv('WASM_SPEC_WASM_TOOLS');
+$useAlternative=$alternative!==false&&$alternative!=='';
+$converter=getenv('WASM_SPEC_WAST2JSON');
+$converter=$converter===false||$converter===''?'wast2json':$converter;
+if($useAlternative){
+	$converter=$alternative;
+}
+if(str_contains($converter,DIRECTORY_SEPARATOR)){
+	$resolved=realpath($converter);
+	if($resolved===false||!is_file($resolved)||!is_executable($resolved)){
+		fwrite(STDERR,"Invalid converter executable: $converter\n");
+		exit(2);
+	}
+	$converter=$resolved;
+	if(!$useAlternative&&getenv('WASM_SPEC_WAT2WASM')===false&&is_executable(dirname($resolved).'/wat2wasm')){
+		putenv('WASM_SPEC_WAT2WASM='.dirname($resolved).'/wat2wasm');
+	}
+}
+$tmp=sys_get_temp_dir().'/wasm-spec-input-'.bin2hex(random_bytes(8));
+mkdir($tmp,0700);
+$bad=0;
+$conversionFailures=0;
+$runnerFailures=0;
+$assertionSuites=0;
+$total=['pass'=>0,'fail'=>0,'skip'=>0];
+try{
+	foreach($files as$i=>$file){
+		echo"=== $file ===\n";
+		$json=$file;
+		if($hasWast){
+			$json="$tmp/$i.json";
+			if($useAlternative){
+				passthru(escapeshellarg($converter).' json-from-wast '.escapeshellarg($file).' --wasm-dir '.escapeshellarg($tmp).' -o '.escapeshellarg($json),$status);
+			}else{
+				$flags=in_array(basename($file),['local_init.wast','func.wast'],true)?'--enable-function-references ':'';
+				passthru(escapeshellarg($converter).' '.$flags.escapeshellarg($file).' -o '.escapeshellarg($json),$status);
+				if($status!==0){
+					echo"Retrying conversion with all WABT features enabled\n";
+					passthru(escapeshellarg($converter).' --enable-all '.escapeshellarg($file).' -o '.escapeshellarg($json),$status);
+				}
+			}
+			if($status!==0){
+				$bad++;
+				$conversionFailures++;
+				continue;
+			}
+			$fixed=$useAlternative||getenv('WASM_SPEC_DISABLE_WABT_NORMALIZATION')==='1'?0:normalizeWabtInvalidText($json,$file);
+			if($fixed){
+				echo"Normalized $fixed WABT invalid-text fixtures (explicit zero data count)\n";
+			}
+		}
+		$lines=[];
+		exec(escapeshellarg(PHP_BINARY).' -n -d memory_limit=2G '.escapeshellarg(dirname(__DIR__).'/tests/spec/run.php').' '.escapeshellarg($json).' '.escapeshellarg('--backend='.$backend).' 2>&1',$lines,$status);
+		echo implode("\n",$lines)."\n";
+		$counts=json_decode(end($lines)?:'',true);
+		if(is_array($counts)&&isset($counts['pass'],$counts['fail'],$counts['skip'])){
+			foreach($total as$k=>$v){
+				$total[$k]+=$counts[$k];
+			}
+		}else{
+			$runnerFailures++;
+		}
+		if($status!==0||!is_array($counts)||!isset($counts['pass'],$counts['fail'],$counts['skip'])||$counts['fail']||$counts['skip']||!$counts['pass']){
+			$bad++;
+			if(is_array($counts)){
+				$assertionSuites++;
+			}
+		}
+	}
+}finally{
+	foreach(glob($tmp.'/*')as$p){
+		unlink($p);
+	}rmdir($tmp);
+}
+echo"Conversion failures: $conversionFailures; runner failures: $runnerFailures; nonpassing suites with counts: $assertionSuites\n";
+echo'Total '.json_encode($total).'; unsuccessful suites: '.$bad."\n";
+exit($bad||!$total['pass']?1:0);

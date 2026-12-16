@@ -1,0 +1,33 @@
+{
+  "name": "wasm-php/wasm-php",
+  "description": "WebAssembly interpreter and standalone PHP AOT compiler",
+  "type": "library",
+  "require": {
+    "php": ">=8.4",
+    "php-64bit": "*"
+  },
+  "bin": [
+    "bin/wasm2php"
+  ],
+  "scripts": {
+    "test": "@php bin/test",
+    "test:package": "@php tests/test-composer-install.php"
+  },
+  "autoload": {
+    "psr-4": {
+      "Wasm\\": "src/"
+    },
+    "classmap": [
+      "src/Runtime/",
+      "src/Compiler/shared.php"
+    ]
+  },
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "webassembly",
+    "wasm",
+    "interpreter",
+    "aot",
+    "compiler"
+  ]
+}

@@ -1,0 +1,10 @@
+/tests export-ignore
+/examples export-ignore
+/benchmarks export-ignore
+/logs export-ignore
+
+/bin/test export-ignore
+/bin/benchmark export-ignore
+/bin/spec export-ignore
+/bin/spec-batch export-ignore
+/bin/spec-env export-ignore

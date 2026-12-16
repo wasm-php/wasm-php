@@ -1,0 +1,11 @@
+(module
+ (type $t (func (result i32)))
+ (func $f (type $t) i32.const 42)
+ (global $g (ref $t) (ref.func $f))
+ (global $n (mut (ref null $t)) (ref.null $t))
+ (func (export "call") (result i32) global.get $g call_ref $t)
+ (func (export "null") (result i32) global.get $n ref.is_null)
+ (func (export "set") (result i32) global.get $g global.set $n global.get $n call_ref $t))
+(assert_return (invoke "call") (i32.const 42))
+(assert_return (invoke "null") (i32.const 1))
+(assert_return (invoke "set") (i32.const 42))

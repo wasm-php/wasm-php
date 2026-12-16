@@ -1,0 +1,9 @@
+#!/usr/bin/env php
+<?php
+$mode=$argv[1]??'cache';
+if(!in_array($mode,['cache','lookup','backends'],true)){
+	fwrite(STDERR,"Usage: benchmark [cache|lookup|backends [iterations]]\n");
+	exit(1);
+}
+$argv=[$argv[0],dirname(__DIR__),$argv[2]??'10000'];
+require __DIR__.'/../benchmarks/'.$mode.'.php';

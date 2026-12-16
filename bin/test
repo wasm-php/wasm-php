@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+foreach(['src','bin','examples','tests','benchmarks']as$dir){
+	foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__).'/'.$dir,FilesystemIterator::SKIP_DOTS))as$file){
+		if(!$file->isFile()||($file->getExtension()!=='php'&&$dir!=='bin')){
+			continue;
+		}
+		exec(escapeshellarg(PHP_BINARY).' -n -l '.escapeshellarg($file->getPathname()).' 2>&1',$lines,$status);
+		if($status!==0){
+			echo implode("\n",$lines)."\n";
+			exit($status);
+		}
+		$lines=[];
+	}
+}
+echo"PHP syntax checks passed\n";
+$tests=['test-null-exception-table.php','test-compiler-fuzz.php','test-emitter-work.php','test-validator-work.php','test-binary-security.php','test-compile-security.php','test-function-spec-results.php','test-extern-spec-results.php','test-null-spec-results.php','test-gc-spec-results.php','test-gc-spec-traps.php','test-declarative-element.php','test-explicit-element-ownership.php','test-imported-element-identity.php','test-imported-function-identity.php','test-function-segment-ownership.php','test-foreign-function-mutation.php','test-foreign-function-fields.php','test-recursive-transport.php','test-cross-module-cast.php','test-function-variance.php','test-array-inheritance-cast.php','test-array-inheritance-branch.php','test-inheritance-cast.php','test-composite-subtypes.php','test-composite-const-boundaries.php','test-composite-const-advanced.php','test-packed-storage.php','test-composite-global-link.php','test-composite-transport.php','test-composite-inheritance.php','test-composite-const.php','test-extern-convert.php','test-br-on-cast.php','test-ref-cast.php','test-array-segment.php','test-array-element.php','test-array-bulk.php','test-array.php','test-struct.php','test-gc-globals.php','test-i31.php','test-abstract-heap-types.php','test-indexed-import-equivalence.php','test-runtime-equivalence.php','test-recursive-equivalence.php','test-type-metadata.php','test-explicit-final-types.php','test-recursive-function-types.php','test-malformed-text.php','test-diagnostic-compatibility.php','test-element-text.php','test-spec-runner.php','test-spec-env.php','test-spec-batch.php','test-compilation-limits.php','test-frontend-isolation.php','test-in-process.php','test-on-demand.php','test-resource-limits.php','test-transpile-coexistence.php','test-transpile-initialization.php','test-transpile.php','test-wasi-bundling.php','test-transpile-applications.php'];
+foreach(glob(dirname(__DIR__).'/tests/test-interpreted*.php')as$path){
+	$tests[]=basename($path);
+}
+foreach($tests as$test){
+	passthru(escapeshellarg(PHP_BINARY).' -n -d memory_limit=2G '.escapeshellarg(dirname(__DIR__).'/tests/'.$test),$status);
+	if($status!==0){
+		exit($status);
+	}
+}
+echo"Compiler suite passed\n";
