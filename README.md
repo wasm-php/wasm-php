@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="res/logo-dark.svg" alt="wasm-php" width="520">
+</p>
+
 # Wasm PHP
 
 Run WebAssembly in PHP without a native extension or external WASM engine. Load `.wasm` modules directly with the built-in interpreter, or compile them ahead of time to plain PHP.
